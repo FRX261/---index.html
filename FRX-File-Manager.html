@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111118">
+<title>FRX Files</title>
+<style>
+:root{color-scheme:dark;--bg:#101015;--panel:#191922;--line:#2a2a36;--muted:#9999aa;--accent:#9b5cff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5f3fa;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{padding:26px 20px 18px;background:linear-gradient(135deg,#211334,#111118 70%);border-bottom:1px solid var(--line)}
+.brand{font-size:13px;letter-spacing:3px;color:#c7a8ff;font-weight:800}.top{display:flex;align-items:center;justify-content:space-between;margin-top:8px}h1{font-size:27px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:7px}
+main{max-width:760px;margin:auto;padding:18px 16px 40px}.actions{display:flex;gap:10px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--panel);color:white;border-radius:13px;padding:13px 15px;font-size:14px;font-weight:650;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;flex:1}
+.search{width:100%;margin:17px 0;background:#191922;border:1px solid var(--line);border-radius:13px;padding:14px;color:white;font-size:15px;outline:none}
+.stats{display:flex;gap:10px;margin:0 0 16px}.stat{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:12px 14px;flex:1}.stat b{display:block;font-size:19px}.stat span{font-size:12px;color:var(--muted)}
+.section{display:flex;justify-content:space-between;align-items:center;margin:20px 2px 10px}.section h2{font-size:16px;margin:0}.section span{font-size:12px;color:var(--muted)}
+.file{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:9px}
+.ico{width:43px;height:43px;display:grid;place-items:center;border-radius:12px;background:#292039;font-size:21px;flex-shrink:0}
+.info{min-width:0;flex:1}.name{font-size:14px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.meta{font-size:11px;color:var(--muted);margin-top:5px}
+.tools{display:flex;gap:6px}.tools button{background:#242430;border:0;color:#ddd;border-radius:9px;padding:9px;font-size:12px}
+.empty{text-align:center;color:var(--muted);padding:42px 12px;background:var(--panel);border:1px dashed #383846;border-radius:15px}
+.note{font-size:12px;line-height:1.7;color:var(--muted);margin-top:20px;padding:13px;background:#171720;border-radius:12px}
+#picker{display:none}dialog{border:1px solid var(--line);border-radius:18px;background:#191922;color:white;max-width:90%;width:560px}dialog::backdrop{background:#000b}dialog img{max-width:100%;max-height:60vh;display:block;margin:auto;border-radius:10px}dialog pre{white-space:pre-wrap;overflow:auto;max-height:55vh}
+</style>
+</head>
+<body>
+<header><div class="brand">FRX • FILE MANAGER</div><div class="top"><h1>إدارة الملفات</h1><span>📁</span></div><div class="sub">ملفاتك التي تختارها — في مكان واحد</div></header>
+<main>
+<div class="actions">
+<label class="btn primary" for="picker">＋ إضافة ملفات</label>
+<button class="btn" id="clear">مسح القائمة</button>
+<input id="picker" type="file" multiple>
+</div>
+<input id="search" class="search" type="search" placeholder="ابحث عن ملف...">
+<div class="stats"><div class="stat"><b id="count">0</b><span>عدد الملفات</span></div><div class="stat"><b id="size">0 B</b><span>الحجم المحدد</span></div></div>
+<div class="section"><h2>ملفاتي</h2><span id="shown">0 ملف</span></div>
+<div id="files"><div class="empty">📂<br><br>ما فيه ملفات حالياً<br>اضغط «إضافة ملفات» لاختيار ملفات من جهازك</div></div>
+<div class="note">تنبيه: كروم على الآيفون لا يستطيع تصفح كل ملفات الجهاز تلقائياً. اختر الملفات من نافذة iOS، وستظهر هنا مؤقتاً أثناء بقاء الصفحة مفتوحة. هذا الموقع لا يرفع ملفاتك إلى أي خادم.</div>
+</main>
+<dialog id="preview"><div class="section"><h2 id="previewTitle">معاينة</h2><button class="btn" id="close">إغلاق</button></div><div id="previewBody"></div></dialog>
+<script>
+const picker=document.getElementById('picker'),list=document.getElementById('files'),search=document.getElementById('search');
+let files=[];
+const fmt=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(1)+' MB';
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const icon=f=>f.type.startsWith('image/')?'🖼️':f.type.startsWith('video/')?'🎬':f.type.startsWith('audio/')?'🎵':f.type.includes('pdf')?'📕':f.type.includes('zip')?'🗜️':f.type.startsWith('text/')?'📝':'📄';
+function render(){
+ const q=search.value.toLowerCase(),shown=files.filter(x=>x.name.toLowerCase().includes(q));
+ document.getElementById('count').textContent=files.length;
+ document.getElementById('size').textContent=fmt(files.reduce((a,x)=>a+x.size,0));
+ document.getElementById('shown').textContent=shown.length+' ملف';
+ if(!shown.length){list.innerHTML='<div class="empty">📂<br><br>'+(files.length?'لا توجد نتائج مطابقة':'ما فيه ملفات حالياً<br>اضغط «إضافة ملفات» لاختيار ملفات من جهازك')+'</div>';return}
+ list.innerHTML=shown.map(x=>`<div class="file"><div class="ico">${icon(x)}</div><div class="info"><div class="name">${esc(x.name)}</div><div class="meta">${fmt(x.size)} · ${esc(x.type||'نوع غير معروف')}</div></div><div class="tools"><button data-view="${x.id}">عرض</button><button data-down="${x.id}">تنزيل</button><button data-del="${x.id}">حذف</button></div></div>`).join('');
+}
+picker.addEventListener('change',e=>{for(const f of e.target.files)files.push({...f,id:crypto.randomUUID()});picker.value='';render()});
+search.addEventListener('input',render);
+list.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const x=files.find(v=>v.id===b.dataset.view||v.id===b.dataset.down||v.id===b.dataset.del);if(!x)return;
+ if(b.dataset.del){files=files.filter(v=>v.id!==x.id);render();return}
+ if(b.dataset.down){const u=URL.createObjectURL(x),a=document.createElement('a');a.href=u;a.download=x.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);return}
+ const d=document.getElementById('preview'),body=document.getElementById('previewBody');document.getElementById('previewTitle').textContent=x.name;body.innerHTML='';
+ if(x.type.startsWith('image/')){const img=document.createElement('img');img.src=URL.createObjectURL(x);body.append(img)}
+ else if(x.type.startsWith('text/')||x.type.includes('json')){const pre=document.createElement('pre');x.text().then(t=>pre.textContent=t);body.append(pre)}
+ else body.textContent='المعاينة غير متاحة لهذا النوع. يمكنك تنزيل الملف لفتحه بالتطبيق المناسب.';
+ d.showModal();
+});
+document.getElementById('close').onclick=()=>document.getElementById('preview').close();
+document.getElementById('clear').onclick=()=>{if(confirm('تمسح الملفات من القائمة؟')){files=[];render()}};
+render();
+</script>
+</body></html>
